@@ -1,0 +1,9 @@
+# Home a printer with no saved Beacon model (fresh box): homing must still finish and leave every axis usable.
+CONFIG ../../ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_BEACON_MODEL NAME=
+G28
+G90
+G0 X100 Y100 Z10 F6000
+M400
+M84

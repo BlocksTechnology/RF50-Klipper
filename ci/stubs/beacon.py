@@ -15,6 +15,8 @@ class BeaconStub:
             "samples_result": "average",
         }
         self.results = []
+        # Name of the loaded model like the real printer.beacon.model; homing macros branch on it.
+        self.model = "default"
         self.ppins = self.printer.lookup_object("pins")
         self.ppins.register_chip("probe", self)
         # Without a 'probe' object z_tilt and bed_mesh fall back to a manual probe that waits forever.
@@ -24,6 +26,12 @@ class BeaconStub:
         for cmd in ("BEACON_AUTO_CALIBRATE", "BEACON_CALIBRATE", "BEACON_QUERY",
                     "BEACON_OFFSET_COMPARE", "BEACON_POKE", "BEACON_MODEL_SELECT"):
             gcode.register_command(cmd, self.cmd_noop, desc="CI stub")
+        gcode.register_command("CI_BEACON_MODEL", self.cmd_CI_BEACON_MODEL, desc="CI stub")
+
+    def cmd_CI_BEACON_MODEL(self, gcmd):
+        """CI_BEACON_MODEL NAME=<name>: set the reported model; an empty NAME means no model is saved."""
+        self.model = gcmd.get("NAME", "") or None
+        gcmd.respond_info("beacon stub: model=%s" % self.model)
 
     def setup_pin(self, pin_type, pin_params):
         if pin_type != "endstop" or pin_params["pin"] != "z_virtual_endstop":
@@ -41,7 +49,7 @@ class BeaconStub:
         return self.offsets
 
     def get_status(self, eventtime):
-        return {"name": "beacon", "last_query": False, "last_z_result": 0.0}
+        return {"name": "beacon", "model": self.model, "last_query": False, "last_z_result": 0.0}
 
     def start_probe_session(self, gcmd):
         self.results = []

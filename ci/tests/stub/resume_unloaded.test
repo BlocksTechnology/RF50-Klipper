@@ -1,0 +1,11 @@
+# RESUME must refuse to re-heat or move when the filament was removed while paused.
+# CI_EXPECT_LOG: action:paused
+# CI_EXPECT_LOG: Machine is unloaded, please load filament before resuming.
+CONFIG ../../ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+SHOULD_FAIL
+CI_SET_FILAMENT PRESENT=1
+G28
+PAUSE
+CI_SET_FILAMENT PRESENT=0
+RESUME

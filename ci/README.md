@@ -16,7 +16,7 @@ Local shortcuts: `KLIPPER_SRC=<fork clone>` skips the clone, `CI_VENV=<venv>` re
 | Path | What |
 |---|---|
 | `tests/real/` | runs with the fork's real `beacon.py` (boot, strict-unknown guard, contract) |
-| `tests/stub/` | runs with `stubs/beacon.py`; motion needs it (real Beacon waits for samples batch mode never sends): home/jog, sliced print, PAUSE/RESUME/CANCEL, PRINT_START refusing an unloaded machine |
+| `tests/stub/` | runs with `stubs/beacon.py`; motion needs it (real Beacon waits for samples batch mode never sends): home/jog with and without a saved model (`CI_BEACON_MODEL NAME=`), sliced print, PAUSE/RESUME/CANCEL, print start and RESUME refusing an unloaded machine |
 | `klipper_plugins/ci_batch_shims.py` | CI-only extra: unknown command = error, `CI_ASSERT_COMMANDS` (exact names), `CI_SET_FILAMENT PRESENT=0\|1` (all switch sensors), `CI_MMU_PRINT_SYNC ENABLE=0\|1`, batch EOF held until an SD print ends (fails unless it completes), aht10/beacon connect no-ops, absolute `log_file` |
 | `gcodes/` | `virtual_sdcard` root for `SDCARD_PRINT_FILE` tests: a real OrcaSlicer RF50 file and its STL (see Print fixture) |
 | `tools/orca_flatten.py` | flattens the Blocks Orca presets for the slicer CLI (fixture regeneration only) |
