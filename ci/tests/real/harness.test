@@ -1,0 +1,17 @@
+# Every CI check must be able to fail; a check that cannot fail would turn the other tests into false greens.
+CONFIG ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_EXPECT_ERROR MATCH="Unknown command" SCRIPT=CI_NOT_A_REAL_COMMAND
+CI_EXPECT_ERROR MATCH="assertion failed" SCRIPT="CI_ASSERT EXPR=False"
+CI_EXPECT_ERROR MATCH="is undefined" SCRIPT="CI_ASSERT EXPR=not_a_name"
+CI_EXPECT_ERROR MATCH="commands not defined: NOT_A_MACRO" SCRIPT="CI_ASSERT_COMMANDS CMDS=PAUSE,NOT_A_MACRO"
+CI_EXPECT_ERROR MATCH="G28 did not run" SCRIPT="CI_ASSERT_RAN CMDS=G28"
+M400
+CI_EXPECT_ERROR MATCH="ran but should not have: M400" SCRIPT="CI_ASSERT_NOT_RAN CMDS=M400"
+CI_TRACE_RESET
+CI_ASSERT_NOT_RAN CMDS=M400
+CI_EXPECT_ERROR MATCH="raised no error" SCRIPT="CI_EXPECT_ERROR MATCH=x SCRIPT=M400"
+CI_EXPECT_ERROR MATCH="expected 'other text'" SCRIPT="CI_EXPECT_ERROR MATCH='other text' SCRIPT=CI_NOT_A_REAL_COMMAND"
+# The contract test's variable check, both ways.
+CI_ASSERT EXPR="'usb_pending' in printer['gcode_macro SDCARD_PRINT_FILE']"
+CI_EXPECT_ERROR MATCH="assertion failed" SCRIPT="CI_ASSERT EXPR=\"'not_a_var' in printer['gcode_macro SDCARD_PRINT_FILE']\""

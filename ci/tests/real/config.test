@@ -1,0 +1,4 @@
+# Boot the full config with the real beacon.py, then fail on any command a macro calls that nothing defines.
+CONFIG ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_CHECK_MACROS

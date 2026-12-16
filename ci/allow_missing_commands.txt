@@ -1,0 +1,9 @@
+# Commands a config macro calls that nothing defines, accepted on purpose. One per line: NAME <reason>.
+# CI_CHECK_MACROS fails on an entry that becomes defined or unused, so this list only shrinks.
+CHANGE_FILAMENT       M600 (marlin-klipper-compatibility.cfg) calls it, but config/change_filament.cfg is not included in printer.cfg
+UNLOAD_FILAMENT_250   PRINT_CORE_CHANGE calls it when filament is loaded; the print core macros are still in development
+G10                   Mainsail client _CLIENT_EXTRUDE, only when use_fw_retract is set and [firmware_retraction] exists
+G11                   Mainsail client _CLIENT_EXTRUDE, only when use_fw_retract is set and [firmware_retraction] exists
+SET_SERVO             Happy Hare gantry cutter, only when variable_gantry_servo_enabled is True (False on the RF50)
+MMU_SERVO             Happy Hare MMU__SERVO legacy alias; the RF50 unit has no selector servo
+TIMELAPSE_TAKE_FRAME  Happy Hare _MMU_POST_LOAD, only when variable_timelapse is True and moonraker-timelapse is installed

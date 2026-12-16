@@ -1,0 +1,14 @@
+# Home a printer with no saved Beacon model (fresh box): G28 must calibrate one and leave every axis usable.
+CONFIG ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_BEACON_MODEL NAME=
+CI_ASSERT EXPR="printer.beacon.model is none"
+CI_TRACE_RESET
+G28
+CI_ASSERT_RAN CMDS=BEACON_AUTO_CALIBRATE
+CI_ASSERT EXPR="printer.beacon.model == 'default'" MSG="G28 must leave a Beacon model loaded"
+CI_ASSERT EXPR="printer.toolhead.homed_axes == 'xyz'" MSG="G28 must home every axis"
+G90
+G0 X100 Y100 Z10 F6000
+M400
+CI_ASSERT EXPR="printer.gcode_move.gcode_position.z|round(3) == 10"

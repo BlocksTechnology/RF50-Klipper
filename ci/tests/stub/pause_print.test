@@ -1,0 +1,12 @@
+# Pause and resume a real SD print mid-file the way BlocksScreen does, then let it complete.
+# Orca appends a config block, so the printable part ends near progress 0.63.
+CONFIG ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_SET_FILAMENT PRESENT=1
+CI_MMU_PRINT_SYNC ENABLE=0
+CI_WHEN EXPR="printer.virtual_sdcard.progress > 0.3" SCRIPT=PAUSE
+CI_WHEN EXPR="printer.print_stats.state == 'paused'" SCRIPT="CI_ASSERT EXPR=\"printer.pause_resume.is_paused and not printer.virtual_sdcard.is_active and printer.virtual_sdcard.progress < 1 and printer.extruder.target == 0 and printer['gcode_macro _USER_VARIABLES'].etemp == 210\" MSG=\"PAUSE must stop the print mid-file, cool the hotend and save its 210 target\""
+CI_WHEN EXPR="printer.pause_resume.is_paused" SCRIPT=RESUME
+CI_AT_EXIT SCRIPT="CI_ASSERT EXPR=\"printer.print_stats.state == 'complete'\" MSG=\"the resumed print must complete\""
+CI_AT_EXIT SCRIPT="CI_ASSERT_RAN CMDS=PRINT_START,MOVE_TO_BUCKET,PAUSE_BASE,SET_HEATER_TEMPERATURE,TEMPERATURE_WAIT,RESUME_BASE,_BRUSH_WIPE_CLEANING,RESTORE_GCODE_STATE,PRINT_END"
+SDCARD_PRINT_FILE FILENAME=rf50_cube_pla.gcode

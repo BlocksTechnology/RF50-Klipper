@@ -1,0 +1,5 @@
+# A shutdown in a CI_AT_EXIT script must fail the run; it raises nothing and runs after the last test line.
+# CI_EXPECT_FAIL: Transition to shutdown state: Shutdown due to M112
+CONFIG ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_AT_EXIT SCRIPT=M112

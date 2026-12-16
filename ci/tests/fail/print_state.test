@@ -1,0 +1,6 @@
+# An SD print that ends in any state but complete must fail the run.
+# CI_EXPECT_FAIL: ended cancelled
+CONFIG ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+BASE_SDCARD_PRINT_FILE FILENAME=rf50_cube_pla.gcode
+BASE_CANCEL_PRINT
