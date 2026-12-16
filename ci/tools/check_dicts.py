@@ -9,6 +9,8 @@ from pathlib import Path
 BUILD_SUFFIX = re.compile(r"-\d{8}_\d{6}-\S+$")
 # A build without tags reports a bare short hash; one with tags reports git describe (...-g<hash>).
 DESCRIBE_HASH = re.compile(r"(?:^|-g)([0-9a-f]{7,40})$")
+# MCUs the tested variant does not boot (the AMU board); any other missing dict is an error.
+NOT_BOOTED = {"mmu"}
 
 
 def same_build(ci: str, live: str) -> bool:
@@ -27,7 +29,9 @@ def check(dict_dir: Path, live_path: Path) -> list[str]:
         name = "mcu" if key == "mcu" else key.split(" ", 1)[1]
         path = dict_dir / f"{name}.dict"
         if not path.exists():
-            continue  # an MCU the tested variant does not boot (the AMU board)
+            if name not in NOT_BOOTED:
+                errors.append(f"{name}: no {path.name} for live '{key}'")
+            continue
         got = json.loads(path.read_text())
         if not same_build(str(got.get("version")), want["mcu_version"]):
             errors.append(f"{name}: version {got.get('version')} != live {want['mcu_version']}")

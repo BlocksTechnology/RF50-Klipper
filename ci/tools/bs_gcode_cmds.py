@@ -70,7 +70,8 @@ def render(node: ast.expr, consts: Consts) -> list[str]:
                 parts.append(known[0] if len(known) == 1 else HOLE)
         return ["".join(parts)]
     if isinstance(node, ast.IfExp):
-        return render(node.body, consts) + render(node.orelse, consts)
+        # An unknown branch stays a HOLE so the send is flagged dynamic, not silently dropped.
+        return (render(node.body, consts) or [HOLE]) + (render(node.orelse, consts) or [HOLE])
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         left, right = render(node.left, consts), render(node.right, consts)
         if not left and not right:

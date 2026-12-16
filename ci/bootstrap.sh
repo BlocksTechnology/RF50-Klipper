@@ -39,12 +39,12 @@ export_ref "$BS_URL" "${BS_SRC:-$C/bs-src}" "$BS_PIN" "$C/bs" BlocksScreen
 # 3. Venv: the fork's own klippy requirements, plus numpy which beacon.py imports.
 VENV=${CI_VENV:-$C/venv}
 REQ=$C/klipper/scripts/klippy-requirements.txt
-want=$( (cat "$REQ"; echo numpy) | sha256sum | cut -d' ' -f1)
+want=$( (cat "$REQ"; echo "numpy==$NUMPY_VERSION") | sha256sum | cut -d' ' -f1)
 [ -x "$VENV/bin/python" ] || { log "creating venv $VENV"; "$PYTHON" -m venv "$VENV"; }
 # Stamp only after pip succeeds, so changed requirements or a half-done install re-run it.
 if [ "$(cat "$VENV/.rf50-ci-req" 2>/dev/null)" != "$want" ]; then
   log "installing klippy requirements into $VENV"
-  "$VENV/bin/pip" install --quiet -r "$REQ" numpy
+  "$VENV/bin/pip" install --quiet -r "$REQ" "numpy==$NUMPY_VERSION"
   echo "$want" >"$VENV/.rf50-ci-req"
 fi
 "$VENV/bin/python" -c 'import sys; assert sys.version_info[:2] == (3, 11), sys.version' || {

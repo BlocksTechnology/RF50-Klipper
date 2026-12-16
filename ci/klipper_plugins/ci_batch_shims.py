@@ -202,7 +202,8 @@ class CIShims:
         self.trace = []
 
     def _swallow_error_exit(self, result):
-        if result != "error_exit":
+        # A shutdown must still fail the run: in CI_AT_EXIT no later command would report it.
+        if result != "error_exit" or self.printer.is_shutdown():
             self._orig_request_exit(result)
 
     def _run_expecting_errors(self, run, script):

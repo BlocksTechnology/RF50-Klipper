@@ -13,9 +13,10 @@ ci/run_tests.sh ci/tests/stub/home_jog.test    # selected tests only
 
 | Path | What |
 |---|---|
-| `pins.env` | Klipper fork commit and the BlocksScreen commit the contract is audited at; the cache is rebuilt when it changes |
+| `pins.env` | Klipper fork commit, the BlocksScreen commit the contract is audited at, and numpy (for `beacon.py`); the cache is rebuilt when it changes |
 | `tests/real/` | runs with the fork's real `beacon.py`: config check (`config.test`), harness self-tests (`harness.test`), generated contract |
 | `tests/stub/` | runs with `klipper_plugins/ci_beacon_stub.py`; anything that moves needs it, since the real Beacon waits for samples batch mode never sends |
+| `tests/fail/` | stub-tree self-tests of the exit checks: each must fail with the text on its `# CI_EXPECT_FAIL:` line; `fail.cfg` holds their macros |
 | `klipper_plugins/ci_batch_shims.py` | CI-only Klipper extra: strict unknown commands, command trace, assertions, exit hold (see Test commands) |
 | `klipper_plugins/ci_beacon_stub.py` | Beacon stand-in: flat bed at z=0, `BEACON_AUTO_CALIBRATE` homes Z and loads a `default` model |
 | `dicts/` | MCU data dictionaries for `mcu`, `Toolhead`, `pi` and `beacon`, plus `live-mcus.json` (versions and constants read from a production RF50) |
@@ -27,7 +28,7 @@ ci/run_tests.sh ci/tests/stub/home_jog.test    # selected tests only
 
 `run_tests.sh` stages a scratch copy of the config (runtime writes such as `save_variables` never touch the source) and
 writes one `ci.cfg` per tree: `[ci_batch_shims]` first, then `[include printer.cfg]`, then batch-only overrides
-(CAN UUIDs, `save_variables`, `virtual_sdcard`). Every test uses `CONFIG ci.cfg`.
+(CAN UUIDs, `save_variables`, `virtual_sdcard`; `fail/` also includes `fail.cfg`). Every test uses `CONFIG ci.cfg`.
 
 ## Test commands
 
@@ -49,10 +50,13 @@ Registered by `ci_batch_shims.py`:
 
 Always on: an unknown command is an error (batch mode would otherwise exit 0), the batch end is held until an SD print
 finishes and fails unless it completed, and any undefined value a template renders into G-code fails the run unless
-its file is in `allow_undefined.txt`.
+its file is in `allow_undefined.txt`. A shutdown always fails the run, including one inside `CI_EXPECT_ERROR` or `CI_AT_EXIT`.
 
 Writing tests:
 - Use `CI_EXPECT_ERROR` for expected failures; `SHOULD_FAIL` passes on any error, so `meta/no_should_fail` rejects it.
+- A check that runs at exit cannot be tested with `CI_EXPECT_ERROR`: add a `tests/fail/` test with a header line
+  `# CI_EXPECT_FAIL: <log text>`; it passes only when the run fails (not by timeout) and the log contains that text,
+  which must not appear in any config file, since the log includes the config.
 - Test lines must not contain `#`, `*` or `;`: test_klippy drops everything after `#`, and Klipper's parameter parser rejects the others.
 - Nest quotes with `\"`, for example `CI_EXPECT_ERROR MATCH="assertion failed" SCRIPT="CI_ASSERT EXPR=\"False\""`.
 - A failing run prints the `CI:` lines and the log path under `ci/.cache/run/logs/`.

@@ -1,0 +1,5 @@
+# An error in a CI_AT_EXIT script must fail the run.
+# CI_EXPECT_FAIL: CI_AT_EXIT CI_ASSERT
+CONFIG ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_AT_EXIT SCRIPT="CI_ASSERT EXPR=False MSG=at-exit-self-test"

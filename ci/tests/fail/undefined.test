@@ -1,0 +1,5 @@
+# A template that renders an undefined value must fail the run at exit.
+# CI_EXPECT_FAIL: rendered an undefined value
+CONFIG ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_RENDER_UNDEFINED
