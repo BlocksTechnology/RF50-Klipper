@@ -1,0 +1,5 @@
+# A CI_WHEN whose condition never holds must fail the run, or its checks would silently not run.
+# CI_EXPECT_FAIL: CI_WHEN False never held, CI_ASSERT EXPR=False did not run
+CONFIG ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_WHEN EXPR=False SCRIPT="CI_ASSERT EXPR=False"

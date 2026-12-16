@@ -7,6 +7,10 @@ set -uo pipefail
 CI=$(cd "$(dirname "$0")" && pwd)
 C=${CI_CACHE:-$CI/.cache}
 TIMEOUT=${TEST_TIMEOUT:-120}  # test_klippy.py has none; a probe wait with no samples hangs forever
+[ -f "$C/.rf50-ci-cache" ] || { echo "run_tests: no cache at $C, run bootstrap.sh" >&2; exit 2; }
+# Same lock as bootstrap.sh: concurrent runs would share run/, the plugin copies and klipper/_test_.log.
+exec 9>"$C/.lock"
+flock -n 9 || { echo "run_tests: waiting for another run on $C" >&2; flock 9; }
 cmp -s "$C/pins.env" "$CI/pins.env" || { echo "run_tests: cache missing or stale, run bootstrap.sh" >&2; exit 2; }
 # shellcheck source-path=SCRIPTDIR source=pins.env
 . "$CI/pins.env"

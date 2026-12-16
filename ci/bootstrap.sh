@@ -12,6 +12,9 @@ if [ -n "${CI_CACHE:-}" ] && [ -n "$(ls -A "$C" 2>/dev/null)" ] && [ ! -f "$C/.r
   log "refusing CI_CACHE=$C: not empty and not an RF50 CI cache"; exit 1
 fi
 mkdir -p "$C" && touch "$C/.rf50-ci-cache"
+# One bootstrap or run_tests per cache at a time: both rewrite its klipper/ and run/ trees in place.
+exec 9>"$C/.lock"
+flock -n 9 || { log "waiting for another run on $C"; flock 9; }
 rm -f "$C/pins.env"  # written last, so an interrupted bootstrap reads as stale
 
 # export <url> <src> <ref> <dest> [path]: a pristine tree at ref (git archive ignores working-copy edits).

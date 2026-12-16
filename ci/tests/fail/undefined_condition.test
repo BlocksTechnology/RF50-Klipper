@@ -1,0 +1,5 @@
+# A template that tests an undefined value in a condition must fail the run at exit.
+# CI_EXPECT_FAIL: used an undefined value: dict has no attribute 'nope' (as condition)
+CONFIG ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_TEST_UNDEFINED

@@ -1,0 +1,8 @@
+# The exit checks must still run when the batch ends while an SD print is running.
+# CI_EXPECT_FAIL: CI_AT_EXIT CI_ASSERT EXPR=False MSG=after-print
+CONFIG ci.cfg
+DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_SET_FILAMENT PRESENT=1
+CI_MMU_PRINT_SYNC ENABLE=0
+CI_AT_EXIT SCRIPT="CI_ASSERT EXPR=False MSG=after-print"
+SDCARD_PRINT_FILE FILENAME=rf50_cube_pla.gcode

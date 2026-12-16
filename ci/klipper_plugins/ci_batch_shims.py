@@ -20,29 +20,57 @@ NAME_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 
 
 class _RecordingUndefined(jinja2.Undefined):
-    """Undefined that logs each render into G-code, where Klipper's default silently writes ''."""
+    """Undefined that logs each silent use (G-code text, if, ==, for, in, length), where Klipper's default passes."""
 
     __slots__ = ()
     log = []  # (template name, description); one printer per batch process
 
-    def __str__(self):
+    def _record(self, use):
+        name, context = _RENDERING[-1] if _RENDERING else ("?", None)
+        # A missing params.X tested in if/==/in is how macros probe optional parameters, not a bug.
+        if use != "text" and context is not None and self._undefined_obj is context.get("params"):
+            return
         if self._undefined_hint:
             what = self._undefined_hint
         elif self._undefined_obj is jinja2.utils.missing:
             what = "%r is undefined" % (self._undefined_name,)
         else:
             what = "%s has no attribute %r" % (type(self._undefined_obj).__name__, self._undefined_name)
-        _RecordingUndefined.log.append((_RENDERING[-1] if _RENDERING else "?", what))
+        _RecordingUndefined.log.append((name, "%s (as %s)" % (what, use)))
+
+    def __str__(self):
+        self._record("text")
         return ""
 
+    def __bool__(self):
+        self._record("condition")
+        return False
 
-_RENDERING = []  # names of the templates being rendered, innermost last
+    def __eq__(self, other):
+        self._record("comparison")
+        return type(self) is type(other)
+
+    def __ne__(self, other):
+        return not self.__eq__(other)
+
+    __hash__ = jinja2.Undefined.__hash__
+
+    def __iter__(self):
+        self._record("sequence")
+        return iter(())
+
+    def __len__(self):
+        self._record("sequence")
+        return 0
+
+
+_RENDERING = []  # (template name, render context) being rendered, innermost last
 _orig_render = gcode_macro.TemplateWrapper.render
 
 
 def _named_render(self, context=None):
-    """TemplateWrapper.render that tells _RecordingUndefined which template it is in."""
-    _RENDERING.append(self.name)
+    """TemplateWrapper.render that tells _RecordingUndefined which template and parameters it is in."""
+    _RENDERING.append((self.name, context))
     try:
         return _orig_render(self, context)
     finally:
@@ -95,12 +123,16 @@ class CIShims:
         gcode_macro.TemplateWrapper.render = _named_render
         # Exit hold: batch EOF would cut an SD print short and skip the CI_AT_EXIT checks.
         self.at_exit = []
+        self.when = []  # pending (EXPR, SCRIPT), fired in order
+        self.when_errors = []
+        self._firing = False
+        self._exprs = {}
         self._exiting = False
         self._orig_restart = self.gcode.request_restart
         self.gcode.request_restart = self._hold_restart
         self._orig_request_exit = printer.request_exit
         for name in ("ASSERT", "ASSERT_COMMANDS", "ASSERT_RAN", "ASSERT_NOT_RAN", "TRACE_RESET", "EXPECT_ERROR",
-                     "AT_EXIT", "CHECK_MACROS", "SET_FILAMENT", "MMU_PRINT_SYNC"):
+                     "AT_EXIT", "WHEN", "CHECK_MACROS", "SET_FILAMENT", "MMU_PRINT_SYNC"):
             self.gcode.register_command("CI_" + name, getattr(self, "cmd_" + name))
 
     @staticmethod
@@ -131,6 +163,9 @@ class CIShims:
             if name and not name.startswith("CI_"):
                 self.trace.append(name)
             self._orig_process([line], need_ack)
+            # Checked per line so a mid-print CI_WHEN fires at a fixed point, not whenever the SD loop yields.
+            if self.when:
+                self._fire_when(self.gcode.run_script_from_command)
 
     def _strict_default(self, gcmd):
         """'Unknown command' raises instead of only logging, which batch mode would exit 0 on."""
@@ -162,13 +197,20 @@ class CIShims:
         return names
 
     # Assertions
+    def _eval(self, expr):
+        """Truth of a jinja expression against `printer`; an undefined name raises."""
+        compiled = self._exprs.get(expr)
+        if compiled is None:
+            strict = self.env.overlay(undefined=jinja2.StrictUndefined)
+            compiled = self._exprs[expr] = strict.compile_expression(expr, undefined_to_none=False)
+        # bool() here: a bare undefined result only raises when tested.
+        return bool(compiled(**self.template_context()))
+
     def cmd_ASSERT(self, gcmd):
         """CI_ASSERT EXPR="<jinja expression>" [MSG=]: fail unless true; an undefined name fails too."""
         expr = gcmd.get("EXPR")
-        strict = self.env.overlay(undefined=jinja2.StrictUndefined)
         try:
-            # bool() inside the try: a bare undefined result only raises when tested.
-            ok = bool(strict.compile_expression(expr, undefined_to_none=False)(**self.template_context()))
+            ok = self._eval(expr)
         except Exception as e:
             raise gcmd.error("CI: assertion %s: %s: %s" % (expr, type(e).__name__, e))
         if not ok:
@@ -231,6 +273,34 @@ class CIShims:
     def cmd_AT_EXIT(self, gcmd):
         """CI_AT_EXIT SCRIPT=<gcode>: run after the batch ends and any SD print finishes; an error fails the run."""
         self.at_exit.append(gcmd.get("SCRIPT"))
+
+    def cmd_WHEN(self, gcmd):
+        """CI_WHEN EXPR="<jinja>" SCRIPT=<gcode>: run SCRIPT once EXPR holds after a G-code line or in the exit hold, in order."""
+        self.when.append((gcmd.get("EXPR"), gcmd.get("SCRIPT")))
+
+    def _fire_when(self, run):
+        """Run due CI_WHEN scripts in order, as an operator acting mid-print would; returns whether any ran."""
+        if self._firing:
+            return True  # a script is mid-run, its own lines or a waiting greenlet must not start the next
+        fired, self._firing = False, True
+        try:
+            while self.when:
+                expr, script = self.when[0]
+                try:
+                    if not self._eval(expr):
+                        break
+                except Exception as e:
+                    self.when_errors.append("CI_WHEN %s: %s" % (expr, e))
+                else:
+                    try:
+                        self._run_expecting_errors(run, script)
+                    except Exception as e:
+                        self.when_errors.append("CI_WHEN %s: %s: %s" % (expr, script, e))
+                    fired = True
+                self.when.pop(0)
+        finally:
+            self._firing = False
+        return fired
 
     # Config checks
     def cmd_CHECK_MACROS(self, gcmd):
@@ -296,13 +366,13 @@ class CIShims:
         return files
 
     def _undefined_errors(self):
-        """Undefined values rendered into G-code by templates outside allowlisted files."""
+        """Undefined values used by templates outside allowlisted files."""
         if not _RecordingUndefined.log:
             return []
         files, errors = self._section_files(), []
         for template, what in sorted(set(_RecordingUndefined.log)):
             defined_in = files.get(_section_key(template.rsplit(":", 1)[0]), {"?"})
-            line = "%s (%s) rendered an undefined value: %s" % (template, ", ".join(sorted(defined_in)), what)
+            line = "%s (%s) used an undefined value: %s" % (template, ", ".join(sorted(defined_in)), what)
             if any(all(fnmatch.fnmatchcase(f, p) for f in defined_in) for p in self.undefined_allow):
                 logging.info("CI: allowed: %s", line)
             else:
@@ -311,19 +381,20 @@ class CIShims:
 
     # Exit hold
     def _hold_restart(self, result):
-        if result != "exit" or self._exiting:
+        if result != "exit":
             return self._orig_restart(result)
+        # Block like upstream's final exit: returning lets GCodeIO re-read EOF and exit again past the checks.
+        if self._exiting:
+            return
         self._exiting = True
-        self.reactor.register_timer(self._exit_check, self.reactor.NOW)
-
-    def _exit_check(self, eventtime):
         sd = self.printer.lookup_object("virtual_sdcard", None)
-        if sd is not None and sd.is_active():
-            return eventtime + 0.1
-        errors = []
+        # A fired CI_WHEN may resume the print, so look again before judging it.
+        while self._fire_when(self.gcode.run_script) or (sd is not None and sd.is_active()):
+            self.reactor.pause(self.reactor.monotonic() + 0.05)
+        errors = self.when_errors + ["CI_WHEN %s never held, %s did not run" % w for w in self.when]
         stats = self.printer.lookup_object("print_stats", None)
         if stats is not None:
-            status = stats.get_status(eventtime)
+            status = stats.get_status(self.reactor.monotonic())
             if status["state"] not in ("standby", "complete"):
                 errors.append("SD print %s ended %s: %s" % (status["filename"], status["state"], status["message"]))
         for script in self.at_exit:
@@ -335,7 +406,6 @@ class CIShims:
         for e in errors:
             logging.error("CI: %s", e)
         self._orig_restart("error_exit" if errors else "exit")
-        return self.reactor.NEVER
 
     # Machine state batch mode cannot produce
     def cmd_SET_FILAMENT(self, gcmd):

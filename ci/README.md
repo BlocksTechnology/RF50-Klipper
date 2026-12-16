@@ -42,6 +42,7 @@ Registered by `ci_batch_shims.py`:
 | `CI_ASSERT_NOT_RAN CMDS=A,B` | fail if any of these ran since `CI_TRACE_RESET` |
 | `CI_TRACE_RESET` | start a new command trace |
 | `CI_EXPECT_ERROR MATCH=<text> SCRIPT=<gcode>` | fail unless SCRIPT raises an error containing MATCH |
+| `CI_WHEN EXPR="<jinja>" SCRIPT=<gcode>` | run SCRIPT once EXPR holds and every earlier `CI_WHEN` has run; checked after each G-code line (SD print lines included) and while the batch end is held; one that never holds fails the run |
 | `CI_AT_EXIT SCRIPT=<gcode>` | run after the test file ends and any SD print finishes; an error fails the run |
 | `CI_CHECK_MACROS` | fail on a command a config template calls that nothing registers (Klipper only notices when it runs) |
 | `CI_SET_FILAMENT PRESENT=0\|1` | set every filament switch sensor; batch mode never reports pin states |
@@ -49,8 +50,9 @@ Registered by `ci_batch_shims.py`:
 | `CI_BEACON_MODEL NAME=<name>` | stub tree only: set the reported Beacon model; empty means no saved model |
 
 Always on: an unknown command is an error (batch mode would otherwise exit 0), the batch end is held until an SD print
-finishes and fails unless it completed, and any undefined value a template renders into G-code fails the run unless
-its file is in `allow_undefined.txt`. A shutdown always fails the run, including one inside `CI_EXPECT_ERROR` or `CI_AT_EXIT`.
+finishes and fails unless it completed, and any undefined value a template uses as text, in `if`, `==`/`!=`, `for`, `in`
+or `|length` fails the run unless its file is in `allow_undefined.txt` (a missing `params.X` in a test is allowed; that is
+how macros probe optional parameters). Other uses, such as arithmetic, already raise in Klipper. A shutdown always fails the run, including one inside `CI_EXPECT_ERROR` or `CI_AT_EXIT`.
 
 Writing tests:
 - Use `CI_EXPECT_ERROR` for expected failures; `SHOULD_FAIL` passes on any error, so `meta/no_should_fail` rejects it.
@@ -58,6 +60,8 @@ Writing tests:
   `# CI_EXPECT_FAIL: <log text>`; it passes only when the run fails (not by timeout) and the log contains that text,
   which must not appear in any config file, since the log includes the config.
 - Test lines must not contain `#`, `*` or `;`: test_klippy drops everything after `#`, and Klipper's parameter parser rejects the others.
+- `CI_WHEN` sees state only between whole lines, so a state set and cleared inside one macro never matches. Orca
+  appends its config as comments, so `virtual_sdcard.progress` is only about 0.6 when the printable part ends.
 - Nest quotes with `\"`, for example `CI_EXPECT_ERROR MATCH="assertion failed" SCRIPT="CI_ASSERT EXPR=\"False\""`.
 - A failing run prints the `CI:` lines and the log path under `ci/.cache/run/logs/`.
 
@@ -76,7 +80,7 @@ source until the run passes. `BS_DIR=<BlocksScreen/ package dir>` checks a local
 
 | Variable | Script | Effect |
 |---|---|---|
-| `CI_CACHE` | both | cache directory (default `ci/.cache`) |
+| `CI_CACHE` | both | cache directory (default `ci/.cache`); runs sharing one wait for each other |
 | `KLIPPER_SRC`, `BS_SRC` | bootstrap | existing clones to export the pins from instead of cloning |
 | `CI_VENV` | bootstrap | venv to reuse |
 | `PYTHON` | bootstrap | interpreter for the venv (default `python3.11`) |
