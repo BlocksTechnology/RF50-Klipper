@@ -7,5 +7,5 @@ SET_LED                 ledsPage.py:163 LedState.get_gcode
 SET_FAN_SPEED           lib/utils/gcode.py fan_speed_gcode (fansPage.py:106, tunePage.py:118), routinePage.py fan_steps
 TURN_OFF_HEATERS        routinePage.py:250 heater-step cleanup
 Z_OFFSET_APPLY_PROBE    printTab.py:403 _z_apply_command when a probe is configured (RF50 = Beacon)
-AXIS_MAINTENANCE_*=AXIS_MAINTENANCE_X,AXIS_MAINTENANCE_Y,AXIS_MAINTENANCE_Z                         axisMaintPage.py:57 button text x/y/z
-AXIS_MAINTENANCE_FINISH_*=AXIS_MAINTENANCE_FINISH_X,AXIS_MAINTENANCE_FINISH_Y,AXIS_MAINTENANCE_FINISH_Z  axisMaintPage.py:37 button text x/y/z
+AXIS_MAINTENANCE_*=AXIS_MAINTENANCE_X,AXIS_MAINTENANCE_Y,AXIS_MAINTENANCE_Z                         axisMaintPage.py:84 _send, button text x/y/z
+AXIS_MAINTENANCE_FINISH_*=AXIS_MAINTENANCE_FINISH_X,AXIS_MAINTENANCE_FINISH_Y,AXIS_MAINTENANCE_FINISH_Z  axisMaintPage.py:65 _send, button text x/y/z

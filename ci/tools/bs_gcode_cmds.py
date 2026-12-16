@@ -1,4 +1,4 @@
-"""List G-code command names BlocksScreen emits via *gcode*.emit(...) literals (static AST scan, tab-separated)."""
+"""List G-code command names BlocksScreen sends via *gcode*.emit(...) or a send helper (static AST scan, tab-separated)."""
 
 import ast
 import re
@@ -9,6 +9,10 @@ from pathlib import Path
 
 HOLE = "\x00"  # stands in for any runtime value inside an f-string or concatenation
 CMD = re.compile(r"^\s*([A-Z][A-Z0-9_]*)(\x00)?")
+# Runner helpers taking a script first (axisMaintPage._send, GcodeRun.send, HomedCalibration.run), not only .emit.
+SEND_HELPERS = {"_send", "send", "run"}
+# Helper names are generic (subprocess.run, socket.send): the whole first token must be a command, literals only.
+HELPER_CMD = re.compile(r"^\s*([A-Z][A-Z0-9_]*)(\x00)?(?=\s|$)")
 
 
 @dataclass
@@ -53,15 +57,17 @@ def scan(root: Path) -> Scan:
         for node in ast.walk(tree):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
                 continue
-            if node.func.attr != "emit" or "gcode" not in ast.unparse(node.func.value).lower():
+            is_emit = node.func.attr == "emit" and "gcode" in ast.unparse(node.func.value).lower()
+            if not is_emit and node.func.attr not in SEND_HELPERS:
                 continue
             texts = render(node.args[0]) if node.args else []
             lines = [ln for ln in "\n".join(texts).splitlines() if ln.strip()]
-            if node.args and (not texts or any(ln.lstrip().startswith(HOLE) for ln in lines)):
+            if is_emit and node.args and (not texts or any(ln.lstrip().startswith(HOLE) for ln in lines)):
                 # Command name built at runtime (variable, call, %, .format): only contract_extra.txt covers it.
                 result.dynamic.append(f"{site}:{node.lineno}  {ast.unparse(node.args[0]) if node.args else ''}")
+            pattern = CMD if is_emit else HELPER_CMD
             for line in lines:
-                m = CMD.match(line)
+                m = pattern.match(line)
                 if m:
                     name = m.group(1) + ("*" if m.group(2) else "")
                     result.found.setdefault(name, set()).add(f"{site}:{node.lineno}")
