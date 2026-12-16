@@ -1,4 +1,4 @@
-# CI stub replacing beacon.py for motion tests: real Beacon needs a live sample stream batch mode cannot give.
+# CI stand-in for beacon.py in motion tests: the real module needs a live sample stream batch mode cannot give.
 class BeaconStub:
     def __init__(self, config):
         self.printer = config.get_printer()
@@ -15,7 +15,7 @@ class BeaconStub:
             "samples_result": "average",
         }
         self.results = []
-        # Name of the loaded model like the real printer.beacon.model; homing macros branch on it.
+        # Reported as printer.beacon.model, which homing macros branch on.
         self.model = "default"
         self.ppins = self.printer.lookup_object("pins")
         self.ppins.register_chip("probe", self)
@@ -30,7 +30,7 @@ class BeaconStub:
         gcode.register_command("CI_BEACON_MODEL", self.cmd_CI_BEACON_MODEL, desc="CI stub")
 
     def cmd_BEACON_AUTO_CALIBRATE(self, gcmd):
-        """Like the real one: contact-home Z at the current XY and leave a 'default' model loaded."""
+        """Home Z at the current XY and load a 'default' model, as the real command does."""
         toolhead = self.printer.lookup_object("toolhead")
         pos = toolhead.get_position()
         pos[2] = 0.0
@@ -85,7 +85,7 @@ class _VirtualEndstop:
         self._e = mcu_endstop
 
     def home_start(self, *args, **kwargs):
-        # Real beacon.py refuses proximity homing without a model, so a macro taking G28 Z then must fail here too.
+        # The real beacon.py refuses proximity homing without a model.
         if self._stub.model is None:
             raise self._stub.printer.command_error("No Beacon model loaded")
         return self._e.home_start(*args, **kwargs)

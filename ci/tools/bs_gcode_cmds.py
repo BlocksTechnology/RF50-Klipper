@@ -7,10 +7,10 @@ import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
-HOLE = "\x00"  # stands in for any runtime value inside an f-string or concatenation
-# The whole first token must be a command ("Hello" is not "H"); a HOLE right after it makes NAME_*.
+HOLE = "\x00"  # placeholder for a runtime value in an f-string or concatenation
+# The whole first token must be a command name ("Hello" is not "H"); a HOLE right after it gives NAME_*.
 CMD = re.compile(r"^\s*([A-Z][A-Z0-9_]*)(?:(\x00)|(?=\s|$))")
-# Runner helpers taking a script first (axisMaintPage._send, GcodeRun.send, HomedCalibration.run), not only .emit.
+# Helper methods on self whose first argument is a G-code script.
 SEND_HELPERS = {"_send", "send", "run"}
 
 
@@ -24,7 +24,7 @@ class Scan:
 
 
 def send_kind(func: ast.Attribute) -> str:
-    """'emit' for *gcode*.emit, 'helper' for a send helper on self (subprocess.run, a socket send are not), else ''."""
+    """'emit' for *gcode*.emit, 'helper' for a send helper on self (not subprocess.run or socket sends), else ''."""
     receiver = ast.unparse(func.value)
     if func.attr == "emit" and "gcode" in receiver.lower():
         return "emit"
@@ -50,7 +50,7 @@ def render(node: ast.expr) -> list[str]:
 
 
 def scan(root: Path) -> Scan:
-    """Scan every non-resource .py under root for gcode emit calls."""
+    """Scan every non-resource .py under root for G-code sends."""
     result = Scan()
     for path in sorted(root.rglob("*.py")):
         if path.name.endswith("_rc.py"):
@@ -72,10 +72,10 @@ def scan(root: Path) -> Scan:
             texts = render(node.args[0])
             lines = [ln for ln in "\n".join(texts).splitlines() if ln.strip()]
             if not texts or any(ln.lstrip().startswith(HOLE) for ln in lines):
-                # Command name built at runtime (variable, call, %, .format): contract_dynamic.txt must cover it.
+                # Name built at runtime: only an audited contract_dynamic.txt entry covers it.
                 result.dynamic.append((site.as_posix(), node.lineno, ast.unparse(node.args[0])))
             if kind == "helper":
-                # Literal script keywords too, e.g. run("Z_TILT_ADJUST", rehome="G28 Z").
+                # Scripts passed by keyword, e.g. rehome="G28 Z".
                 kw_texts = [t for kw in node.keywords for t in render(kw.value)]
                 lines += [ln for ln in "\n".join(kw_texts).splitlines() if ln.strip()]
             for line in lines:

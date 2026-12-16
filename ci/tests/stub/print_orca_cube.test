@@ -5,6 +5,6 @@
 CONFIG ../../ci.cfg
 DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
 CI_SET_FILAMENT PRESENT=1
-# Gear sync off: batch mode crashes in C (heap corruption) once HH syncs the gear mid-print; field boxes, same commit, do not.
+# Gear sync off: Happy Hare syncing the gear mid-print corrupts the C heap in batch mode only.
 CI_MMU_PRINT_SYNC ENABLE=0
 SDCARD_PRINT_FILE FILENAME=rf50_cube_pla.gcode

@@ -24,7 +24,7 @@ RESPONSES = [
     "beacon_status mcu_temp=%u supply_voltage=%u coil_temp=%u status=%u",
     "beacon_contact armed_clock=%u trigger_clock=%u detect_clock=%u latency=%c error=%c",
 ]
-# Only present when BEACON_HAS_ACCEL=1 (RevH on .160). Scale ids are a guess until a captured dict replaces this.
+# Only present when BEACON_HAS_ACCEL=1 (RevH); scale ids are assumed, the firmware is closed.
 ACCEL_COMMANDS = ["beacon_accel_stream en=%c scale=%c"]
 ACCEL_RESPONSES = [
     "beacon_accel_data start_clock=%u delta_clock=%u data=%*s",

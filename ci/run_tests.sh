@@ -12,7 +12,7 @@ TIMEOUT=${TEST_TIMEOUT:-120}  # test_klippy.py has none; a probe wait with no sa
 [ "$(cat "$C/klipper.ref" 2>/dev/null)" = "$KLIPPER_REF" ] || { echo "run_tests: cache missing or stale, run bootstrap.sh" >&2; exit 2; }
 VENV=$(cat "$C/venv.path")
 R=$C/run
-# Resolve test args now (the runs below cd into the klipper tree); ci/tests/* runs from the staged copy beside ci.cfg.
+# Resolve paths before the runs cd away; ci/tests/* maps to the staged copy beside ci.cfg.
 tests=()
 for t in "$@"; do
   p=$(realpath -e "$t") || { echo "run_tests: no such test: $t" >&2; exit 2; }
@@ -21,11 +21,11 @@ done
 rm -rf "${R:?}" && mkdir -p "$R/config" "$R/gcodes" "$R/logs"
 cp "$CI"/gcodes/*.gcode "$R/gcodes/"  # virtual_sdcard root, for SDCARD_PRINT_FILE tests
 
-# Re-sync the CI plugins every run so an edit to them never tests a stale copy from the last bootstrap.
+# Re-copy the CI plugins every run so edits never test a stale copy.
 for tree in klipper-real klipper-stub; do cp "$CI/klipper_plugins/"*.py "$C/$tree/klippy/extras/"; done
 cp "$CI/stubs/beacon.py" "$C/klipper-stub/klippy/extras/beacon.py"
 
-# Stage the config into a scratch copy so save_variables and friends never write to the source.
+# Stage a scratch copy of the config so runtime writes (e.g. save_variables) never touch the source.
 stage() { tar -C "$1" --exclude=./ci --exclude=./.git --exclude=./.ci-bs -cf - . | tar -x -C "$R/config"; }
 if [ -n "${CONFIG_DIR:-}" ]; then
   stage "$CONFIG_DIR" || exit 2; src=$CONFIG_DIR
@@ -84,7 +84,7 @@ for t in "${tests[@]}"; do
   rm -f "$C/klipper-$tree/_test_.log"
   (cd "$C/klipper-$tree" && timeout "$TIMEOUT" "$VENV/bin/python" scripts/test_klippy.py -k -d "$C/dicts" "$t") >"$out" 2>&1
   rc=$?
-  # test_klippy only checks the exit code; each '# CI_EXPECT_LOG: text' line also pins WHY a SHOULD_FAIL test failed.
+  # test_klippy checks only the exit code; '# CI_EXPECT_LOG: text' lines pin why a SHOULD_FAIL test failed.
   if [ $rc -eq 0 ] && grep -q '^# CI_EXPECT_LOG: ' "$t"; then
     cat "$C/klipper-$tree/_test_.log" >>"$out" 2>/dev/null
     rt=$(runtime_log "$out")  # filter once: 'awk | grep -q' under pipefail fails on an early match (awk SIGPIPE)

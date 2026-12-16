@@ -22,8 +22,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Contract test source: the BlocksScreen commands this config must define, from the BlocksScreen branch
-      # shipped with the target branch (Release-2.0 with Release-2.0, dev for everything else).
+      # BlocksScreen source for the contract test: Release-2.0 for Release-2.0, else dev.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
@@ -36,7 +35,7 @@ jobs:
         with:
           python-version: "3.11.2"  # the RF50 runs exactly 3.11.2
 
-      # Dicts and klippy requirements depend only on the Klipper pin, so a pins.env change is the only invalidation.
+      # Dicts and klippy requirements depend only on the Klipper pin in pins.env.
       - id: dicts
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:

@@ -1,7 +1,5 @@
 # CI-only Klipper extra for batch-mode runs of the RF50 config; never install it on a printer.
-#
-# Strict unknown commands and the assert helper follow Kalico's test/klippy_testing_plugin.py
-# (https://github.com/KalicoCrew/kalico), adapted to this fork's gcode.py.
+# Strict unknown commands and CI_ASSERT_COMMANDS adapted from Kalico's test/klippy_testing_plugin.py (https://github.com/KalicoCrew/kalico).
 import logging
 import os
 
@@ -33,7 +31,7 @@ def _assert_commands(gcode):
         if not names:
             raise gcmd.error("CI: CI_ASSERT_COMMANDS got an empty CMDS list")
         have = gcode.ready_gcode_handlers
-        # Exact names only: a prefix match let AXIS_MAINTENANCE_FINISH_X stand in for a missing AXIS_MAINTENANCE_Y.
+        # Exact names only: a prefix match would hide a missing command.
         missing = [n for n in names if n not in have]
         if missing:
             raise gcmd.error("CI: commands not defined: %s" % ", ".join(missing))
@@ -106,7 +104,7 @@ def _quiet_real_beacon():
     except ImportError:
         return
     if not hasattr(beacon, "BeaconMCUTempHelper"):
-        return  # CI stub beacon.py is installed
+        return  # stub beacon.py, nothing to patch
     beacon.BeaconMCUTempHelper.build_with_nvm = classmethod(lambda *_: None)
     beacon.BeaconTempModelBuilder.build_with_nvm = lambda *_: None
     beacon.BeaconProbe._stream_timeout = lambda self, *_: self.reactor.NEVER

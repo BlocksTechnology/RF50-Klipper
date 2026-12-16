@@ -6,7 +6,7 @@ from pathlib import Path
 
 from bs_gcode_cmds import scan
 
-# Sanity floor: BlocksScreen@dev sends ~24 literal commands; far fewer means the scan read the wrong tree.
+# Fewer scanned commands than this means the scan read the wrong source tree.
 MIN_SCANNED = 15
 
 

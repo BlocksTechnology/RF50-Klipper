@@ -35,7 +35,7 @@ VENV=${CI_VENV:-$C/venv}
 REQ=$C/klipper-real/scripts/klippy-requirements.txt
 want=$( (cat "$REQ"; echo numpy) | sha256sum | cut -d' ' -f1)
 [ -x "$VENV/bin/python" ] || { log "creating venv $VENV"; "$PYTHON" -m venv "$VENV"; }
-# Stamp written only after pip succeeds, so a changed requirements file or a half-done install re-runs pip.
+# Stamp only after pip succeeds, so changed requirements or a half-done install re-run it.
 if [ "$(cat "$VENV/.rf50-ci-req" 2>/dev/null)" != "$want" ]; then
   log "installing klippy requirements into $VENV"
   "$VENV/bin/pip" install --quiet -r "$REQ" numpy
@@ -61,7 +61,7 @@ build_dict() {
   cp "$fw/out/klipper.dict" "$BUILT/$target.dict"
 }
 
-# .160-exact dicts (dicts/captured/<mcu>.dict, see README "MCU dicts") beat built ones.
+# Dicts captured from a production printer (dicts/captured/, see README "MCU dicts") replace built ones.
 D=$C/dicts
 rm -rf "$D" && mkdir -p "$D"
 for mcu in mcu Toolhead pi; do
@@ -75,7 +75,7 @@ done
 if [ -s "$CI/dicts/captured/beacon.dict" ]; then
   cp "$CI/dicts/captured/beacon.dict" "$D/beacon.dict"; log "beacon: captured dict"
 else
-  # Beacon firmware is closed (encrypted dfu), so its dict is synthesised on an STM32 base.
+  # Beacon firmware is closed, so its dict is synthesised on an STM32 base.
   build_dict "$DICT_Toolhead"
   "$VENV/bin/python" "$CI/tools/mk_beacon_dict.py" "$BUILT/$DICT_Toolhead.dict" \
     "$CI/fidelity-rf50-160.json" "$D/beacon.dict" >&2

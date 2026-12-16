@@ -1,4 +1,4 @@
-# RESPOND MSG is never logged, so the action: lines pin each step. The BlocksScreen print-control buttons: PAUSE parks on the bucket, RESUME re-heats, purges, wipes, CANCEL_PRINT parks.
+# BlocksScreen print controls: PAUSE parks on the bucket, RESUME reheats and purges, CANCEL_PRINT parks; action: lines pin each step.
 # CI_EXPECT_LOG: Parking toolhead on bucket
 # CI_EXPECT_LOG: action:paused
 # CI_EXPECT_LOG: action:resumed
