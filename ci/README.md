@@ -110,7 +110,7 @@ orca-slicer --load-settings "/tmp/orca/machine.json;/tmp/orca/process.json" --lo
 ## Known limits
 
 - Not covered: the AMU variant (`MMU_*`, mmu MCU) and the print core macros (still in development).
-- The print test turns Happy Hare's in-print gear sync off (`CI_MMU_PRINT_SYNC ENABLE=0`). With it on, batch mode crashes
-  in C (heap corruption in the step-generation path) once the gear follows the extruder. Printers run the same Klipper
-  commit and sync without crashing, so this looks batch-only; the root cause is still open.
+- The print test turns Happy Hare's in-print gear sync off (`CI_MMU_PRINT_SYNC ENABLE=0`). With it on, batch mode corrupts
+  the heap once the gear follows the extruder: `stepcompress.c` `queue_append_far` appends past the queue end without a
+  capacity check, which batch mode's long flush windows reach. This is an upstream Klipper bug; CI avoids it rather than patching Klipper.
 - Heater waits (`M109`, `TEMPERATURE_WAIT`) return immediately in batch mode, so tests check targets, not temperatures.

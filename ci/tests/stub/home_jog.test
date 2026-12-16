@@ -1,8 +1,10 @@
-# Home and jog the way the BlocksScreen axis page does (stub beacon, z endstop on Toolhead:PB9).
+# Home and jog the way the BlocksScreen axis page does (stub beacon; homing-override sets Z via BEACON_AUTO_CALIBRATE).
 CONFIG ci.cfg
 DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
+CI_TRACE_RESET
 G28
 CI_ASSERT EXPR="printer.toolhead.homed_axes == 'xyz'" MSG="G28 must home every axis"
+CI_ASSERT_RAN CMDS=G28,BEACON_AUTO_CALIBRATE
 G90
 G0 X100 Y100 Z10 F6000
 G91
