@@ -1,11 +1,14 @@
 # Home and jog the way the BlocksScreen axis page does (stub beacon, z endstop on Toolhead:PB9).
-CONFIG ../../ci.cfg
+CONFIG ci.cfg
 DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
 G28
+CI_ASSERT EXPR="printer.toolhead.homed_axes == 'xyz'" MSG="G28 must home every axis"
 G90
 G0 X100 Y100 Z10 F6000
 G91
 G0 X10 Y-10 Z1 F3000
 G90
 M400
+CI_ASSERT EXPR="printer.gcode_move.gcode_position.x|round(3) == 110 and printer.gcode_move.gcode_position.y|round(3) == 90 and printer.gcode_move.gcode_position.z|round(3) == 11"
 M84
+CI_ASSERT EXPR="printer.toolhead.homed_axes == ''" MSG="M84 must clear the homed state"

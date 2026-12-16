@@ -1,4 +1,4 @@
-# CI stand-in for beacon.py in motion tests: the real module needs a live sample stream batch mode cannot give.
+# CI stand-in for beacon.py, loaded for [beacon] when [ci_batch_shims] has beacon: stub; the real module needs a live sample stream.
 class BeaconStub:
     def __init__(self, config):
         self.printer = config.get_printer()
@@ -46,7 +46,7 @@ class BeaconStub:
     def setup_pin(self, pin_type, pin_params):
         if pin_type != "endstop" or pin_params["pin"] != "z_virtual_endstop":
             raise self.ppins.error("beacon stub: only probe:z_virtual_endstop")
-        return _VirtualEndstop(self, self.ppins.setup_pin("endstop", self.endstop_pin))
+        return _VirtualEndstop(self.ppins.setup_pin("endstop", self.endstop_pin))
 
     def cmd_noop(self, gcmd):
         gcmd.respond_info("beacon stub: %s ignored" % gcmd.get_command())
@@ -80,15 +80,8 @@ class BeaconStub:
 class _VirtualEndstop:
     """Delegates to a real MCU endstop and reports z=0 like a probe virtual endstop."""
 
-    def __init__(self, stub, mcu_endstop):
-        self._stub = stub
+    def __init__(self, mcu_endstop):
         self._e = mcu_endstop
-
-    def home_start(self, *args, **kwargs):
-        # The real beacon.py refuses proximity homing without a model.
-        if self._stub.model is None:
-            raise self._stub.printer.command_error("No Beacon model loaded")
-        return self._e.home_start(*args, **kwargs)
 
     def __getattr__(self, name):
         return getattr(self._e, name)

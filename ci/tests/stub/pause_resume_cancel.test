@@ -1,10 +1,5 @@
-# BlocksScreen print controls: PAUSE parks on the bucket, RESUME reheats and purges, CANCEL_PRINT parks; action: lines pin each step.
-# CI_EXPECT_LOG: Parking toolhead on bucket
-# CI_EXPECT_LOG: action:paused
-# CI_EXPECT_LOG: action:resumed
-# CI_EXPECT_LOG: action:cancel
-# CI_EXPECT_LOG: Raising z height by 15
-CONFIG ../../ci.cfg
+# BlocksScreen print controls: PAUSE parks and cools, RESUME reheats, purges and returns, CANCEL_PRINT raises Z and shuts down.
+CONFIG ci.cfg
 DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
 CI_SET_FILAMENT PRESENT=1
 G28
@@ -13,7 +8,22 @@ G90
 G1 X250 Y250 Z5 F6000
 M83
 G1 X260 E2 F1800
+CI_TRACE_RESET
 PAUSE
+CI_ASSERT_RAN CMDS=SAVE_GCODE_STATE,MOVE_TO_BUCKET,SET_HEATER_TEMPERATURE,PAUSE_BASE
+CI_ASSERT EXPR="printer.pause_resume.is_paused" MSG="PAUSE must pause"
+CI_ASSERT EXPR="printer.extruder.target == 0" MSG="PAUSE must turn the hotend off"
+CI_ASSERT EXPR="printer['gcode_macro _USER_VARIABLES'].etemp == 210" MSG="PAUSE must save the print temperature"
+CI_ASSERT EXPR="printer['gcode_macro RESUME'].zhop == 15"
+CI_TRACE_RESET
 RESUME
+CI_ASSERT_RAN CMDS=SET_HEATER_TEMPERATURE,TEMPERATURE_WAIT,RESUME_BASE,_BRUSH_WIPE_CLEANING,RESTORE_GCODE_STATE
+CI_ASSERT EXPR="not printer.pause_resume.is_paused" MSG="RESUME must resume"
+CI_ASSERT EXPR="printer.extruder.target == 210" MSG="RESUME must restore the print temperature"
+CI_ASSERT EXPR="printer.gcode_move.gcode_position.x|round(3) == 260 and printer.gcode_move.gcode_position.y|round(3) == 250 and printer.gcode_move.gcode_position.z|round(3) == 5" MSG="RESUME must return to the print position"
 G1 X250 E2 F1800
+CI_TRACE_RESET
 CANCEL_PRINT
+CI_ASSERT_RAN CMDS=CLEAR_PAUSE,G1,DISABLE_ALL,TURN_OFF_HEATERS,BASE_CANCEL_PRINT
+CI_ASSERT EXPR="printer.extruder.target == 0 and printer.heater_bed.target == 0" MSG="CANCEL_PRINT must turn the heaters off"
+CI_ASSERT EXPR="printer.toolhead.homed_axes == ''" MSG="CANCEL_PRINT must disable the steppers"

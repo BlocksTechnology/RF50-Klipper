@@ -1,11 +1,13 @@
 # RESUME must refuse to re-heat or move when the filament was removed while paused.
-# CI_EXPECT_LOG: action:paused
-# CI_EXPECT_LOG: Machine is unloaded, please load filament before resuming.
-CONFIG ../../ci.cfg
+CONFIG ci.cfg
 DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
-SHOULD_FAIL
 CI_SET_FILAMENT PRESENT=1
 G28
+M109 S210
 PAUSE
+CI_ASSERT EXPR="printer.pause_resume.is_paused and printer['gcode_macro _USER_VARIABLES'].etemp == 210"
 CI_SET_FILAMENT PRESENT=0
-RESUME
+CI_TRACE_RESET
+CI_EXPECT_ERROR MATCH="Machine is unloaded, please load filament before resuming." SCRIPT=RESUME
+CI_ASSERT_NOT_RAN CMDS=SET_HEATER_TEMPERATURE,TEMPERATURE_WAIT,RESUME_BASE,G1
+CI_ASSERT EXPR="printer.pause_resume.is_paused and printer.extruder.target == 0" MSG="RESUME must leave the printer paused and cold"

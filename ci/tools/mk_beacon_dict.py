@@ -33,10 +33,10 @@ ACCEL_RESPONSES = [
 ACCEL_SCALES = {"2g": 0, "4g": 1, "8g": 2, "16g": 3}
 
 
-def main(base_path: str, fidelity_path: str, out_path: str) -> None:
-    """Write out_path from base_path plus the 'mcu beacon' entry of fidelity_path."""
+def main(base_path: str, live_path: str, out_path: str) -> None:
+    """Write out_path from base_path plus the 'mcu beacon' entry of live_path (dicts/live-mcus.json)."""
     base = json.loads(Path(base_path).read_text())
-    live = json.loads(Path(fidelity_path).read_text())["mcus"]["mcu beacon"]
+    live = json.loads(Path(live_path).read_text())["mcus"]["mcu beacon"]
     used = {v for s in ("commands", "responses", "output") for v in base.get(s, {}).values()}
     next_id = max(used) + 1
     commands, responses = list(COMMANDS), list(RESPONSES)

@@ -1,4 +1,4 @@
-# Every BlocksScreen send whose command name is only known at runtime, audited against BlocksScreen@dev a8ee342.
+# Every BlocksScreen send whose command name is only known at runtime, audited at BS_PIN (pins.env).
 # One per line: file (under BlocksScreen/) :: send argument as the scanner prints it :: what it can send.
 # The run fails on a dynamic send not listed here and on an entry matching no send, so a new one gets reviewed.
 # Each named command must be in contract_extra.txt, found by the scan, or deliberately optional (said here).
@@ -6,14 +6,13 @@ lib/panels/mainWindow.py :: _gcode_response :: not a send; re-emits Moonraker gc
 lib/printer.py :: report :: not a send; re-emits gcode responses
 lib/printer.py :: gcode_macro_name :: not a send; gcode_macro status signal
 lib/printer.py :: values.get('commands') :: not a send; printer.gcode.commands status signal
-lib/panels/printTab.py :: USB_PRINT_ACK :: SET_GCODE_VARIABLE (module constant, printTab.py:45)
 lib/panels/printTab.py :: self._z_apply_command :: Z_OFFSET_APPLY_PROBE (Z_OFFSET_APPLY_ENDSTOP only without a probe)
 lib/panels/widgets/ControlTab/fansPage.py :: fan_speed_gcode(name, new_value) :: SET_FAN_SPEED (M106 only for a [fan] section, RF50 has none)
 lib/panels/widgets/PrintTab/tunePage.py :: fan_speed_gcode(name, new_value) :: SET_FAN_SPEED (M106 only for a [fan] section)
 lib/panels/widgets/ControlTab/probeHelperPage.py :: _gcode :: TESTZ, only while a manual probe runs
 lib/panels/widgets/ControlTab/probeHelperPage.py :: _cmd :: PROBE_CALIBRATE / Z_ENDSTOP_CALIBRATE / PROBE_EDDY_CURRENT_CALIBRATE, sent only if registered
 lib/panels/widgets/ControlTab/probeHelperPage.py :: self._eddy_command :: PROBE_EDDY_CURRENT_CALIBRATE, sent only if registered
-lib/panels/widgets/UtilitiesTab/inputshaperPage.py :: gcode :: SHAPER_CALIBRATE (self._run.run)
+lib/panels/widgets/UtilitiesTab/inputshaperPage.py :: gcode :: SHAPER_CALIBRATE (self._run.run; the literal scripts reach it via handle_is, which the scan reads)
 lib/panels/widgets/UtilitiesTab/inputshaperPage.py :: script :: SET_INPUT_SHAPER (self._run.send)
 lib/panels/widgets/UtilitiesTab/ledsPage.py :: led_state.scaled(self.leds_w_slider.value()) :: not a send; a color to _send, which emits led_gcode
 lib/panels/widgets/UtilitiesTab/ledsPage.py :: led_state.on_color if state else (0.0, 0.0, 0.0, 0.0) :: not a send; a color to _send, which emits led_gcode

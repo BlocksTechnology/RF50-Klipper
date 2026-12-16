@@ -1,0 +1,2 @@
+# Config files whose templates may render undefined values into G-code. One fnmatch glob per line, relative to the config root.
+# Keep this to vendored macro sets; an RF50 macro rendering an undefined value is a bug to fix, not to list.

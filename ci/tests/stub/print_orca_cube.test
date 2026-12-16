@@ -1,10 +1,9 @@
 # Print a real OrcaSlicer RF50 file through virtual_sdcard, the path Moonraker takes (fixture recipe in ci/README.md).
-# CI_EXPECT_LOG: Mesh Bed Leveling Complete
-# CI_EXPECT_LOG: Finished SD card print
-# CI_EXPECT_LOG: CI: SD print complete: rf50_cube_pla.gcode
-CONFIG ../../ci.cfg
+CONFIG ci.cfg
 DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
 CI_SET_FILAMENT PRESENT=1
 # Gear sync off: Happy Hare syncing the gear mid-print corrupts the C heap in batch mode only.
 CI_MMU_PRINT_SYNC ENABLE=0
+CI_AT_EXIT SCRIPT="CI_ASSERT EXPR=\"printer.print_stats.state == 'complete' and printer.print_stats.filename == 'rf50_cube_pla.gcode'\""
+CI_AT_EXIT SCRIPT="CI_ASSERT_RAN CMDS=PRINT_START,G28,CLEAN_NOZZLE,Z_TILT_ADJUST,BEACON_AUTO_CALIBRATE,BED_MESH_CALIBRATE,EXCLUDE_OBJECT_START,PRINT_END"
 SDCARD_PRINT_FILE FILENAME=rf50_cube_pla.gcode

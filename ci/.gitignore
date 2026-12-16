@@ -1,4 +1,4 @@
 .cache/
 __pycache__/
-# The root .gitignore drops *.json; the live .160 constants are a tracked input.
-!fidelity-rf50-160.json
+# The root .gitignore drops *.json; the live MCU versions are a tracked input.
+!dicts/live-mcus.json

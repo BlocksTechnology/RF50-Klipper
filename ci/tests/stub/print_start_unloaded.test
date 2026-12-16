@@ -1,7 +1,9 @@
 # Starting a print must be refused before anything heats or moves when the toolhead and pre-gate sensors report no filament.
-# CI_EXPECT_LOG: Machine is unloaded, please load filament before starting a print.
-CONFIG ../../ci.cfg
+CONFIG ci.cfg
 DICTIONARY mcu.dict Toolhead=Toolhead.dict pi=pi.dict beacon=beacon.dict
-SHOULD_FAIL
 CI_SET_FILAMENT PRESENT=0
-SDCARD_PRINT_FILE FILENAME=rf50_cube_pla.gcode
+CI_TRACE_RESET
+CI_EXPECT_ERROR MATCH="Machine is unloaded, please load filament before starting a print." SCRIPT="SDCARD_PRINT_FILE FILENAME=rf50_cube_pla.gcode"
+CI_ASSERT_NOT_RAN CMDS=BASE_SDCARD_PRINT_FILE,PRINT_START,G28,SET_HEATER_TEMPERATURE,G1
+CI_ASSERT EXPR="printer.print_stats.state == 'standby'"
+CI_ASSERT EXPR="printer.extruder.target == 0 and printer.heater_bed.target == 0"
