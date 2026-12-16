@@ -16,12 +16,13 @@ Local shortcuts: `KLIPPER_SRC=<fork clone>` skips the clone, `CI_VENV=<venv>` re
 | Path | What |
 |---|---|
 | `tests/real/` | runs with the fork's real `beacon.py` (boot, strict-unknown guard, contract) |
-| `tests/stub/` | runs with `stubs/beacon.py`; motion needs it (real Beacon waits for samples batch mode never sends): home/jog with and without a saved model (`CI_BEACON_MODEL NAME=`), sliced print, PAUSE/RESUME/CANCEL, print start and RESUME refusing an unloaded machine |
+| `tests/stub/` | runs with `stubs/beacon.py`; motion needs it (real Beacon waits for samples batch mode never sends): home/jog with and without a saved model (`CI_BEACON_MODEL NAME=`; like the real one, the stub refuses probe homing without a model and `BEACON_AUTO_CALIBRATE` homes Z and loads `default`), sliced print, PAUSE/RESUME/CANCEL, print start and RESUME refusing an unloaded machine |
 | `klipper_plugins/ci_batch_shims.py` | CI-only extra: unknown command = error, `CI_ASSERT_COMMANDS` (exact names), `CI_SET_FILAMENT PRESENT=0\|1` (all switch sensors), `CI_MMU_PRINT_SYNC ENABLE=0\|1`, batch EOF held until an SD print ends (fails unless it completes), aht10/beacon connect no-ops, absolute `log_file` |
 | `gcodes/` | `virtual_sdcard` root for `SDCARD_PRINT_FILE` tests: a real OrcaSlicer RF50 file and its STL (see Print fixture) |
 | `tools/orca_flatten.py` | flattens the Blocks Orca presets for the slicer CLI (fixture regeneration only) |
 | `contract_skip.txt` | BlocksScreen commands the config may lack, each with a reason; an entry matching nothing fails the run |
 | `contract_extra.txt` | names the scan cannot see: sends built at runtime, and `NAME_*=A,B` expansions for suffixed sends |
+| `contract_dynamic.txt` | every send built at runtime (`file :: expression :: what it sends`); an unlisted send or a stale entry fails the run |
 | `fidelity-rf50-160.json` | live .160 MCU versions and constants; required input (beacon dict synthesis + fidelity report) |
 | `tools/fidelity.py` | CI dicts vs live .160 constants, report only |
 | `dicts/captured/<mcu>.dict` | .160-exact dicts (copied or rebuilt from the live commits), used instead of the generic builds (see MCU dicts) |
@@ -38,8 +39,9 @@ MCUs, and `version`/`build_versions` are set to the live strings. Beacon stays s
 Each `# CI_EXPECT_LOG: text` line in a `.test` makes the runner also require that text in the runtime log (config
 dump excluded), so a SHOULD_FAIL test cannot pass for the wrong reason.
 
-Contract: every literal command BlocksScreen emits must be a registered command name (exact match). The run prints
-`contract: dynamic` for sends it cannot read; cover each in `contract_extra.txt` or `contract_skip.txt`.
+Contract: every literal command BlocksScreen emits (`*gcode*.emit`, or a `self.` send helper incl. literal keywords such as
+`rehome="G28 Z"`) must be a registered command name (exact match). A send built at runtime must be audited in
+`contract_dynamic.txt` and its commands covered in `contract_extra.txt` or `contract_skip.txt`.
 Stale skips/expansions, unparseable sources and an implausibly small scan all fail the run.
 
 Print fixture: `gcodes/rf50_cube_pla.gcode` is a 15x15x1.2 mm cube sliced by OrcaSlicer 2.4.2 with the stock Blocks

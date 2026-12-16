@@ -3,6 +3,7 @@
 # Not listed on purpose: M106/M107 (only with a [fan] section, RF50 fans are fan_generic), Z_OFFSET_APPLY_ENDSTOP (no-probe machines),
 # TESTZ / PROBE_CALIBRATE / Z_ENDSTOP_CALIBRATE / PROBE_EDDY_CURRENT_CALIBRATE (BlocksScreen checks they exist before sending).
 SHAPER_CALIBRATE        inputshaperPage.py:201/219 handle_is(gcode), utilitiesTab.py:138
+SET_INPUT_SHAPER        inputshaperPage.py:426 self._run.send(script), applies the chosen shaper
 SET_LED                 ledsPage.py:163 LedState.get_gcode
 SET_FAN_SPEED           lib/utils/gcode.py fan_speed_gcode (fansPage.py:106, tunePage.py:118), routinePage.py fan_steps
 TURN_OFF_HEATERS        routinePage.py:250 heater-step cleanup

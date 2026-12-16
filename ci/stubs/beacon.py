@@ -23,10 +23,20 @@ class BeaconStub:
         self.printer.add_object("probe", self)
         self.endstop_pin = "Toolhead:PB9"
         gcode = self.printer.lookup_object("gcode")
-        for cmd in ("BEACON_AUTO_CALIBRATE", "BEACON_CALIBRATE", "BEACON_QUERY",
+        gcode.register_command("BEACON_AUTO_CALIBRATE", self.cmd_BEACON_AUTO_CALIBRATE, desc="CI stub")
+        for cmd in ("BEACON_CALIBRATE", "BEACON_QUERY",
                     "BEACON_OFFSET_COMPARE", "BEACON_POKE", "BEACON_MODEL_SELECT"):
             gcode.register_command(cmd, self.cmd_noop, desc="CI stub")
         gcode.register_command("CI_BEACON_MODEL", self.cmd_CI_BEACON_MODEL, desc="CI stub")
+
+    def cmd_BEACON_AUTO_CALIBRATE(self, gcmd):
+        """Like the real one: contact-home Z at the current XY and leave a 'default' model loaded."""
+        toolhead = self.printer.lookup_object("toolhead")
+        pos = toolhead.get_position()
+        pos[2] = 0.0
+        toolhead.set_position(pos, homing_axes="z")
+        self.model = "default"
+        gcmd.respond_info("beacon stub: auto calibrate, model=default")
 
     def cmd_CI_BEACON_MODEL(self, gcmd):
         """CI_BEACON_MODEL NAME=<name>: set the reported model; an empty NAME means no model is saved."""
@@ -36,7 +46,7 @@ class BeaconStub:
     def setup_pin(self, pin_type, pin_params):
         if pin_type != "endstop" or pin_params["pin"] != "z_virtual_endstop":
             raise self.ppins.error("beacon stub: only probe:z_virtual_endstop")
-        return _VirtualEndstop(self.ppins.setup_pin("endstop", self.endstop_pin))
+        return _VirtualEndstop(self, self.ppins.setup_pin("endstop", self.endstop_pin))
 
     def cmd_noop(self, gcmd):
         gcmd.respond_info("beacon stub: %s ignored" % gcmd.get_command())
@@ -70,8 +80,15 @@ class BeaconStub:
 class _VirtualEndstop:
     """Delegates to a real MCU endstop and reports z=0 like a probe virtual endstop."""
 
-    def __init__(self, mcu_endstop):
+    def __init__(self, stub, mcu_endstop):
+        self._stub = stub
         self._e = mcu_endstop
+
+    def home_start(self, *args, **kwargs):
+        # Real beacon.py refuses proximity homing without a model, so a macro taking G28 Z then must fail here too.
+        if self._stub.model is None:
+            raise self._stub.printer.command_error("No Beacon model loaded")
+        return self._e.home_start(*args, **kwargs)
 
     def __getattr__(self, name):
         return getattr(self._e, name)

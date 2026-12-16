@@ -8,20 +8,29 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 HOLE = "\x00"  # stands in for any runtime value inside an f-string or concatenation
-CMD = re.compile(r"^\s*([A-Z][A-Z0-9_]*)(\x00)?")
+# The whole first token must be a command ("Hello" is not "H"); a HOLE right after it makes NAME_*.
+CMD = re.compile(r"^\s*([A-Z][A-Z0-9_]*)(?:(\x00)|(?=\s|$))")
 # Runner helpers taking a script first (axisMaintPage._send, GcodeRun.send, HomedCalibration.run), not only .emit.
 SEND_HELPERS = {"_send", "send", "run"}
-# Helper names are generic (subprocess.run, socket.send): the whole first token must be a command, literals only.
-HELPER_CMD = re.compile(r"^\s*([A-Z][A-Z0-9_]*)(\x00)?(?=\s|$)")
 
 
 @dataclass
 class Scan:
-    """Commands by name (NAME_* for a dynamic suffix), sends whose command is runtime-only, unparsable files."""
+    """Commands by name (NAME_* for a dynamic suffix), runtime-only sends as (file, line, expr), unparsable files."""
 
     found: dict[str, set[str]] = field(default_factory=dict)
-    dynamic: list[str] = field(default_factory=list)
+    dynamic: list[tuple[str, int, str]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+
+
+def send_kind(func: ast.Attribute) -> str:
+    """'emit' for *gcode*.emit, 'helper' for a send helper on self (subprocess.run, a socket send are not), else ''."""
+    receiver = ast.unparse(func.value)
+    if func.attr == "emit" and "gcode" in receiver.lower():
+        return "emit"
+    if func.attr in SEND_HELPERS and (receiver == "self" or receiver.startswith("self.")):
+        return "helper"
+    return ""
 
 
 def render(node: ast.expr) -> list[str]:
@@ -57,17 +66,20 @@ def scan(root: Path) -> Scan:
         for node in ast.walk(tree):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
                 continue
-            is_emit = node.func.attr == "emit" and "gcode" in ast.unparse(node.func.value).lower()
-            if not is_emit and node.func.attr not in SEND_HELPERS:
+            kind = send_kind(node.func)
+            if not kind or not node.args:
                 continue
-            texts = render(node.args[0]) if node.args else []
+            texts = render(node.args[0])
             lines = [ln for ln in "\n".join(texts).splitlines() if ln.strip()]
-            if is_emit and node.args and (not texts or any(ln.lstrip().startswith(HOLE) for ln in lines)):
-                # Command name built at runtime (variable, call, %, .format): only contract_extra.txt covers it.
-                result.dynamic.append(f"{site}:{node.lineno}  {ast.unparse(node.args[0]) if node.args else ''}")
-            pattern = CMD if is_emit else HELPER_CMD
+            if not texts or any(ln.lstrip().startswith(HOLE) for ln in lines):
+                # Command name built at runtime (variable, call, %, .format): contract_dynamic.txt must cover it.
+                result.dynamic.append((site.as_posix(), node.lineno, ast.unparse(node.args[0])))
+            if kind == "helper":
+                # Literal script keywords too, e.g. run("Z_TILT_ADJUST", rehome="G28 Z").
+                kw_texts = [t for kw in node.keywords for t in render(kw.value)]
+                lines += [ln for ln in "\n".join(kw_texts).splitlines() if ln.strip()]
             for line in lines:
-                m = pattern.match(line)
+                m = CMD.match(line)
                 if m:
                     name = m.group(1) + ("*" if m.group(2) else "")
                     result.found.setdefault(name, set()).add(f"{site}:{node.lineno}")
@@ -78,7 +90,7 @@ if __name__ == "__main__":
     res = scan(Path(sys.argv[1]))
     for cmd, sites in sorted(res.found.items()):
         sys.stdout.write(f"{cmd}\t{min(sites)}\t({len(sites)})\n")
-    for d in res.dynamic:
-        sys.stdout.write(f"DYNAMIC\t{d}\n")
+    for path, line, expr in res.dynamic:
+        sys.stdout.write(f"DYNAMIC\t{path}:{line}\t{expr}\n")
     for e in res.errors:
         sys.stdout.write(f"ERROR\t{e}\n")

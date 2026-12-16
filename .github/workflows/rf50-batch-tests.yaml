@@ -22,12 +22,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # Contract test source: the BlocksScreen commands this config must define.
+      # Contract test source: the BlocksScreen commands this config must define, from the BlocksScreen branch
+      # shipped with the target branch (Release-2.0 with Release-2.0, dev for everything else).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           repository: BlocksTechnology/BlocksScreen
-          ref: dev
+          ref: ${{ (github.base_ref || github.ref_name) == 'Release-2.0' && 'Release-2.0' || 'dev' }}
           path: .ci-bs
           sparse-checkout: BlocksScreen
 

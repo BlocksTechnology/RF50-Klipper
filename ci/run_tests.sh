@@ -69,7 +69,7 @@ if [ ${#tests[@]} -eq 0 ]; then
   echo "run_tests: contract from $bs ($bs_rev)"
   # A missing or broken contract must fail the run, never just drop the test.
   if (cd "$CI/tools" && "$VENV/bin/python" contract_test.py "$bs" "$CI/contract_skip.txt" "$CI/contract_extra.txt" \
-      "$R/tests/real/contract.test"); then :; else
+      "$CI/contract_dynamic.txt" "$R/tests/real/contract.test"); then :; else
     fail=$((fail + 1)); echo "FAIL real/contract (generator, see contract: ERROR lines above)"
   fi
   tests=("$R"/tests/*/*.test)

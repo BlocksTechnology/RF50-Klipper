@@ -21,6 +21,27 @@ def load_entries(path: Path) -> dict[str, str]:
     return entries
 
 
+def load_dynamic(path: Path) -> tuple[set[tuple[str, str]], list[str]]:
+    """(file, expression) pairs from 'file :: expression :: what it sends' lines, plus malformed-line errors."""
+    entries, errors = set(), []
+    for raw in path.read_text().splitlines():
+        if raw.strip() and not raw.lstrip().startswith("#"):
+            parts = [p.strip() for p in raw.split(" :: ")]
+            if len(parts) == 3 and all(parts):
+                entries.add((parts[0], parts[1]))
+            else:
+                errors.append(f"{path.name}: want 'file :: expression :: what it sends', got {raw!r}")
+    return entries, errors
+
+
+def check_dynamic(dynamic: list[tuple[str, int, str]], allowed: set[tuple[str, str]]) -> list[str]:
+    """Errors for runtime-built sends nobody audited and for allowlist entries matching no send."""
+    seen = {(f, e) for f, _, e in dynamic}
+    errors = [f"{f}:{ln} sends {e}, built at runtime; audit it and list it in contract_dynamic.txt" for f, ln, e in dynamic if (f, e) not in allowed]
+    errors += [f"contract_dynamic.txt lists {f} :: {e}, which BlocksScreen no longer sends; remove it" for f, e in sorted(allowed - seen)]
+    return errors
+
+
 def resolve(found: dict[str, set[str]], skips: dict[str, str], extras: dict[str, str]) -> tuple[list[str], list[str], list[str]]:
     """Return (required, skipped, errors): skips drop names, extras add names and expand NAME_* sends."""
     expansions, plain = {}, []
@@ -50,8 +71,8 @@ def resolve(found: dict[str, set[str]], skips: dict[str, str], extras: dict[str,
     return sorted(required), skipped, errors
 
 
-def main(bs_root: str, skip_file: str, extra_file: str, out_test: str) -> int:
-    """Scan bs_root, apply skips and extras, write one CI_ASSERT_COMMANDS test to out_test; 1 on any error."""
+def main(bs_root: str, skip_file: str, extra_file: str, dynamic_file: str, out_test: str) -> int:
+    """Scan bs_root, apply skips and extras, check dynamic sends, write one CI_ASSERT_COMMANDS test; 1 on any error."""
     root = Path(bs_root)
     if not root.is_dir() or not any(root.rglob("*.py")):
         sys.stderr.write(f"contract: ERROR no BlocksScreen sources under {root}\n")
@@ -59,13 +80,15 @@ def main(bs_root: str, skip_file: str, extra_file: str, out_test: str) -> int:
     res = scan(root)
     required, skipped, errors = resolve(res.found, load_entries(Path(skip_file)), load_entries(Path(extra_file)))
     errors += [f"cannot parse {e}" for e in res.errors]
+    allowed, dyn_errors = load_dynamic(Path(dynamic_file))
+    errors += dyn_errors + check_dynamic(res.dynamic, allowed)
     if len(res.found) < MIN_SCANNED:
         errors.append(f"only {len(res.found)} commands scanned (floor {MIN_SCANNED}); wrong BlocksScreen tree?")
     for name in required:
         sites = res.found.get(name)
         sys.stderr.write(f"contract: {name:28} {min(sites) if sites else 'contract_extra.txt'}\n")
-    for site in res.dynamic:
-        sys.stderr.write(f"contract: dynamic  {site}\n")
+    for path, line, expr in res.dynamic:
+        sys.stderr.write(f"contract: dynamic  {path}:{line}  {expr}\n")
     sys.stderr.write(f"contract: {len(required)} required, {len(skipped)} skipped ({', '.join(skipped)})\n")
     if errors:
         for e in errors:
@@ -81,4 +104,4 @@ def main(bs_root: str, skip_file: str, extra_file: str, out_test: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(*sys.argv[1:5]))
+    sys.exit(main(*sys.argv[1:6]))
